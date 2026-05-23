@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Empréstimos" />
+<meta name="theme-color" content="#ffffff" />
+<title>Controle de Empréstimos</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-primary: #ffffff; --bg-secondary: #f3f4f6;
+  --bg-success: #f0fdf4; --bg-danger: #fef2f2; --bg-warning: #fffbeb;
+  --txt-primary: #111827; --txt-secondary: #6b7280; --txt-tertiary: #9ca3af;
+  --txt-success: #166534; --txt-danger: #991b1b; --txt-warning: #92400e;
+  --brd-tertiary: rgba(0,0,0,0.1); --brd-secondary: rgba(0,0,0,0.18);
+  --brd-primary: rgba(0,0,0,0.35); --brd-danger: rgba(220,38,38,0.35);
+  --brd-warning: rgba(217,119,6,0.35); --rad-md: 8px; --rad-lg: 12px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f3f4f6; color: var(--txt-primary); -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+#root { max-width: 480px; margin: 0 auto; background: var(--bg-primary); min-height: 100dvh; display: flex; flex-direction: column; }
+input, textarea { width: 100%; padding: 10px 12px; font-size: 15px; font-family: inherit; background: var(--bg-secondary); border: 0.5px solid var(--brd-secondary); border-radius: var(--rad-md); color: var(--txt-primary); outline: none; }
+input:focus, textarea:focus { border-color: var(--brd-primary); }
+textarea { resize: vertical; line-height: 1.5; }
+button { font-family: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const{useState,useEffect}=React;
+const SK="emp-v2";
+const load=()=>{try{return JSON.parse(localStorage.getItem(SK))||[];}catch{return[];}};
+const save=(l)=>{try{localStorage.setItem(SK,JSON.stringify(l));}catch{}};
+const today=()=>new Date().toISOString().split("T")[0];
+const dBetween=(a,b)=>Math.floor((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000);
+const m2d=(m)=>Math.pow(1+m/100,1/30)-1;
+const r2=(n)=>Math.round(n*100)/100;
+const r4=(n)=>Math.round(n*10000)/10000;
+const fmt=(n)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n??0);
+const fmtD=(d)=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"";
+const gid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const maskCPF=(v)=>v.replace(/\D/g,"").slice(0,11).replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2");
+function calcBal(loan){
+  const t=today(),el=Math.max(0,dBetween(loan.startDate,t)),lt=Math.max(0,dBetween(loan.dueDate,t));
+  const d=m2d(loan.monthlyRate),wi=loan.principal*Math.pow(1+d,el);
+  const multa=lt>0?loan.principal*0.02:0,mora=loan.principal*0.001*lt;
+  const paid=loan.payments.reduce((s,p)=>s+p.amount,0);
+  return{wi:r2(wi),interest:r2(wi-loan.principal),multa:r2(multa),mora:r2(mora),paid:r2(paid),owed:r2(Math.max(0,wi+multa+mora-paid)),late:lt,elapsed:el,dailyPct:r4(d*100)};
+}
+function getStatus(loan){
+  const b=calcBal(loan);if(b.owed<=0.01)return"pago";
+  if(today()>loan.dueDate)return"atrasado";
+  if(dBetween(today(),loan.dueDate)<=5)return"vencendo";
+  return"ativo";
+}
+const card={background:"var(--bg-primary)",border:"0.5px solid var(--brd-tertiary)",borderRadius:"var(--rad-lg)",padding:"1rem 1.25rem"};
+const ST={ativo:{label:"Ativo",tc:"var(--txt-success)",bg:"var(--bg-success)"},atrasado:{label:"Atrasado",tc:"var(--txt-danger)",bg:"var(--bg-danger)"},vencendo:{label:"Vence em breve",tc:"var(--txt-warning)",bg:"var(--bg-warning)"},pago:{label:"Pago",tc:"var(--txt-secondary)",bg:"var(--bg-secondary)"}};
+
+function App(){
+  const[loans,setLoans]=useState(()=>load());
+  const[screen,setScreen]=useState("home");
+  const[selId,setSelId]=useState(null);
+  useEffect(()=>save(loans),[loans]);
+  const sel=loans.find(l=>l.id===selId);
+  const nav=(s,id)=>{if(id!==undefined)setSelId(id);setScreen(s);};
+  const addLoan=(d)=>{setLoans(p=>[{...d,id:gid(),payments:[],...p.length?{}:{}},p].flat().slice(0,1).concat(p));setScreen("list");};
+
+  // Fixed addLoan
+  const addLoan2=(d)=>{setLoans(p=>[{...d,id:gid(),payments:[]},...p]);setScreen("list");};
+  const addPay=(id,pay)=>setLoans(p=>p.map(l=>l.id===id?{...l,payments:[...l.payments,{...pay,id:gid()}]}:l));
+  const delLoan=(id)=>{setLoans(p=>p.filter(l=>l.id!==id));setScreen("list");};
+  return(
+    <div style={{display:"flex",flexDirection:"column",minHeight:"100dvh"}}>
+      <span className="sr-only">Controle de Empréstimos</span>
+      <div style={{flex:1,overflowY:"auto"}}>
+        {screen==="home"&&<Home loans={loans} onOpen={id=>nav("detail",id)} onMore={()=>setScreen("list")}/>}
+        {screen==="list"&&<List loans={loans} onOpen={id=>nav("detail",id)}/>}
+        {screen==="add"&&<AddForm onSave={addLoan2} onBack={()=>setScreen("list")}/>}
+        {screen==="detail"&&sel&&<Detail loan={sel} onPay={p=>addPay(sel.id,p)} onDel={()=>delLoan(sel.id)} onBack={()=>setScreen("list")}/>}
+      </div>
+      <Nav cur={screen} go={s=>setScreen(s)}/>
+    </div>
+  );
+}
+
+function Nav({cur,go}){
+  const tabs=[{id:"home",ic:"ti-home",lb:"Início"},{id:"list",ic:"ti-list",lb:"Empréstimos"},{id:"add",ic:"ti-plus",lb:"Novo"}];
+  return(
+    <div style={{background:"var(--bg-primary)",borderTop:"0.5px solid var(--brd-tertiary)",padding:"10px 12px 12px"}}>
+      <div style={{display:"flex",background:"var(--bg-secondary)",border:"0.5px solid var(--brd-tertiary)",borderRadius:"var(--rad-lg)",padding:4,gap:4}}>
+        {tabs.map(t=>{
+          const a=cur===t.id;
+          return(
+            <button key={t.id} onClick={()=>go(t.id)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:5,padding:"10px 4px",background:a?"var(--bg-primary)":"transparent",border:a?"0.5px solid var(--brd-secondary)":"none",borderRadius:"var(--rad-md)",cursor:"pointer",color:a?"var(--txt-primary)":"var(--txt-tertiary)"}}>
+              <i className={"ti "+t.ic} style={{fontSize:20}}/>
+              <span style={{fontSize:11,fontWeight:a?600:400}}>{t.lb}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Home({loans,onOpen,onMore}){
+  const act=loans.filter(l=>getStatus(l)!=="pago");
+  const ov=loans.filter(l=>getStatus(l)==="atrasado");
+  const ds=loans.filter(l=>getStatus(l)==="vencendo");
+  const totOwed=act.reduce((s,l)=>s+calcBal(l).owed,0);
+  const totInt=act.reduce((s,l)=>s+calcBal(l).interest,0);
+  return(
+    <div style={{padding:"1.5rem 1rem 1rem"}}>
+      <div style={{marginBottom:"1.5rem"}}>
+        <p style={{fontSize:13,color:"var(--txt-secondary)",marginBottom:2}}>{new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}</p>
+        <h2 style={{fontSize:22,fontWeight:700,color:"var(--txt-primary)"}}>Visão geral</h2>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:"1.5rem"}}>
+        <MC label="Total a receber" value={fmt(totOwed)}/>
+        <MC label="Ativos" value={act.length}/>
+        <MC label="Em atraso" value={ov.length} danger={ov.length>0}/>
+        <MC label="Juros até hoje" value={fmt(totInt)} success/>
+      </div>
+      {(ov.length>0||ds.length>0)&&(
+        <section style={{marginBottom:"1.5rem"}}>
+          <SH label="Alertas"/>
+          {ov.map(l=><AB key={l.id} loan={l} type="danger" onClick={()=>onOpen(l.id)}/>)}
+          {ds.map(l=><AB key={l.id} loan={l} type="warning" onClick={()=>onOpen(l.id)}/>)}
+        </section>
+      )}
+      {loans.length>0?(
+        <section>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+            <SH label="Recentes" noMargin/>
+            <button onClick={onMore} style={{fontSize:13,color:"var(--txt-secondary)",background:"none",border:"none",cursor:"pointer",textDecoration:"underline"}}>Ver todos</button>
+          </div>
+          {loans.slice(0,3).map(l=><LC key={l.id} loan={l} onClick={()=>onOpen(l.id)}/>)}
+        </section>
+      ):(
+        <Empty icon="ti-coin" title="Nenhum empréstimo" sub="Toque em + para registrar"/>
+      )}
+    </div>
+  );
+}
+
+function List({loans,onOpen}){
+  const[f,setF]=useState("todos");
+  const fs=["todos","ativo","atrasado","vencendo","pago"];
+  const filt=f==="todos"?loans:loans.filter(l=>getStatus(l)===f);
+  return(
+    <div style={{padding:"1.5rem 1rem 1rem"}}>
+      <h2 style={{fontSize:22,fontWeight:700,marginBottom:"1rem",color:"var(--txt-primary)"}}>Empréstimos</h2>
+      <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,marginBottom:"1.25rem"}}>
+        {fs.map(x=>(
+          <button key={x} onClick={()=>setF(x)} style={{flexShrink:0,fontSize:12,fontWeight:500,padding:"5px 12px",borderRadius:999,border:"0.5px solid",borderColor:f===x?"var(--brd-primary)":"var(--brd-tertiary)",background:f===x?"var(--bg-secondary)":"transparent",color:f===x?"var(--txt-primary)":"var(--txt-secondary)",cursor:"pointer"}}>
+            {x==="todos"?"Todos":ST[x]?.label??x}
+          </button>
+        ))}
+      </div>
+      {filt.length===0?<Empty icon="ti-filter" title="Nenhum resultado" sub=""/>:filt.map(l=><LC key={l.id} loan={l} onClick={()=>onOpen(l.id)}/>)}
+    </div>
+  );
+}
+
+function AddForm({onSave,onBack}){
+  const[form,setForm]=useState({debtorName:"",cpf:"",phone:"",principal:"",monthlyRate:"10",startDate:today(),dueDate:"",notes:""});
+  const set=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const ok=form.debtorName&&form.principal&&form.dueDate;
+  const mp=parseFloat(form.monthlyRate)||0;
+  const de=mp?r4(m2d(mp)*100):0;
+  const pd=form.startDate&&form.dueDate?Math.max(0,dBetween(form.startDate,form.dueDate)):0;
+  const pt=form.principal?parseFloat(form.principal)*Math.pow(1+m2d(mp),pd):0;
+  const pi=pt-(parseFloat(form.principal)||0);
+  return(
+    <div style={{padding:"1.5rem 1rem 1rem"}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:"1.5rem"}}>
+        <button onClick={onBack} style={{background:"none",border:"none",cursor:"pointer",padding:0,color:"var(--txt-secondary)"}}><i className="ti ti-arrow-left" style={{fontSize:22}}/></button>
+        <h2 style={{fontSize:20,fontWeight:700,color:"var(--txt-primary)"}}>Novo empréstimo</h2>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:14}}>
+        <div style={card}>
+          <SH label="Dados do devedor"/>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <FG label="Nome completo *"><input type="text" placeholder="Ex: João da Silva" value={form.debtorName} onChange={e=>set("debtorName",e.target.value)}/></FG>
+            <FG label="CPF"><input type="text" placeholder="000.000.000-00" value={form.cpf} onChange={e=>set("cpf",maskCPF(e.target.value))} maxLength={14}/></FG>
+            <FG label="Telefone / WhatsApp"><input type="tel" placeholder="(54) 99999-0000" value={form.phone} onChange={e=>set("phone",e.target.value)}/></FG>
+          </div>
+        </div>
+        <div style={card}>
+          <SH label="Dados do empréstimo"/>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <FG label="Valor emprestado (R$) *"><input type="number" placeholder="0,00" min="0" step="0.01" value={form.principal} onChange={e=>set("principal",e.target.value)}/></FG>
+            <FG label={"Juros mensal (%)"+(de?"  ·  "+de+"% ao dia":"")}><input type="number" placeholder="10" min="0" step="0.5" value={form.monthlyRate} onChange={e=>set("monthlyRate",e.target.value)}/></FG>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+              <FG label="Data do empréstimo"><input type="date" value={form.startDate} onChange={e=>set("startDate",e.target.value)}/></FG>
+              <FG label="Vencimento *"><input type="date" value={form.dueDate} min={form.startDate} onChange={e=>set("dueDate",e.target.value)}/></FG>
+            </div>
+            <FG label="Observações"><textarea placeholder="Garantias, combinados..." value={form.notes} onChange={e=>set("notes",e.target.value)} rows={2}/></FG>
+          </div>
+        </div>
+        {form.principal&&form.dueDate&&(
+          <div style={{...card,background:"var(--bg-secondary)"}}>
+            <SH label={"Prévia no vencimento ("+pd+" dias)"}/>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              <BR label="Principal" value={fmt(parseFloat(form.principal))}/>
+              <BR label="Juros compostos" value={"+ "+fmt(pi)} accent="success"/>
+              <div style={{borderTop:"0.5px solid var(--brd-tertiary)",paddingTop:8}}><BR label="Total no vencimento" value={fmt(pt)} bold/></div>
+            </div>
+          </div>
+        )}
+        <button onClick={()=>ok&&onSave({...form,principal:parseFloat(form.principal),monthlyRate:parseFloat(form.monthlyRate)||10})} style={{width:"100%",padding:"14px",fontSize:15,fontWeight:700,background:ok?"var(--txt-primary)":"#ccc",color:"#fff",border:"none",borderRadius:"var(--rad-lg)",cursor:ok?"pointer":"not-allowed"}}>
+          Salvar empréstimo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Detail({loan,onPay,onDel,onBack}){
+  const[showP,setShowP]=useState(false);
+  const[amt,setAmt]=useState("");
+  const[note,setNote]=useState("");
+  const[confDel,setConfDel]=useState(false);
+  const b=calcBal(loan),st=getStatus(loan);
+  const pct=b.paid>0?Math.min(100,(b.paid/(b.paid+b.owed))*100):0;
+  const submit=()=>{if(!amt)return;onPay({date:today(),amount:parseFloat(amt),note});setAmt("");setNote("");setShowP(false);};
+  return(
+    <div style={{padding:"1.5rem 1rem 1rem"}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:"1.25rem"}}>
+        <button onClick={onBack} style={{background:"none",border:"none",cursor:"pointer",padding:0,color:"var(--txt-secondary)"}}><i className="ti ti-arrow-left" style={{fontSize:22}}/></button>
+        <div style={{flex:1,minWidth:0}}>
+          <h2 style={{fontSize:20,fontWeight:700,color:"var(--txt-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{loan.debtorName}</h2>
+          <p style={{fontSize:12,color:"var(--txt-secondary)",marginTop:2}}>{[loan.cpf&&"CPF "+loan.cpf,loan.phone].filter(Boolean).join("  ·  ")}</p>
+        </div>
+        <SB status={st}/>
+      </div>
+
+      <div style={{...card,marginBottom:12}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+          <div>
+            <p style={{fontSize:12,color:"var(--txt-secondary)",fontWeight:600}}>SALDO ATUAL</p>
+            <p style={{fontSize:28,fontWeight:700,color:"var(--txt-primary)",marginTop:4}}>{fmt(b.owed)}</p>
+            <p style={{fontSize:12,color:"var(--txt-secondary)",marginTop:4}}>{loan.monthlyRate}%/mês · {b.dailyPct}%/dia</p>
+          </div>
+          {b.late>0&&<span style={{fontSize:11,color:"var(--txt-danger)",fontWeight:600}}><i className="ti ti-clock-exclamation" style={{fontSize:13,verticalAlign:"-1px",marginRight:3}}/>{b.late} dia{b.late!==1?"s":""} em atraso</span>}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:8}}>
+          <BR label="Principal emprestado" value={fmt(loan.principal)}/>
+          <BR label={"Juros acumulados até hoje ("+b.elapsed+" dias)"} value={"+ "+fmt(b.interest)} accent="success"/>
+          {b.multa>0&&<BR label="Multa por atraso (2%)" value={"+ "+fmt(b.multa)} accent="danger"/>}
+          {b.mora>0&&<BR label={"Mora (0,1%/dia × "+b.late+" dias)"} value={"+ "+fmt(b.mora)} accent="danger"/>}
+          {b.paid>0&&<BR label={"Pagamentos ("+loan.payments.length+")"} value={"− "+fmt(b.paid)} accent="secondary"/>}
+          <div style={{borderTop:"0.5px solid var(--brd-tertiary)",paddingTop:8}}><BR label="Saldo a receber" value={fmt(b.owed)} bold/></div>
+        </div>
+      </div>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
+        <IC icon="ti-calendar-plus" label="Emprestado em" value={fmtD(loan.startDate)}/>
+        <IC icon="ti-calendar-x" label="Vencimento" value={fmtD(loan.dueDate)} danger={st==="atrasado"}/>
+      </div>
+
+      {loan.notes&&<div style={{...card,marginBottom:12}}><p style={{fontSize:11,fontWeight:600,color:"var(--txt-secondary)",marginBottom:6,letterSpacing:"0.05em"}}>OBSERVAÇÕES</p><p style={{fontSize:14,color:"var(--txt-primary)",lineHeight:1.5}}>{loan.notes}</p></div>}
+
+      {st!=="pago"&&(
+        <div style={{marginBottom:12}}>
+          {!showP?(
+            <div style={card}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                <div>
+                  <p style={{fontSize:11,fontWeight:600,color:"var(--txt-secondary)",letterSpacing:"0.05em"}}>PAGAMENTO PARCIAL</p>
+                  <p style={{fontSize:13,color:"var(--txt-secondary)",marginTop:2}}>{b.paid>0?fmt(b.paid)+" já recebido":"Nenhum pagamento registrado"}</p>
+                </div>
+                {b.paid>0&&<span style={{fontSize:13,fontWeight:600,color:"var(--txt-success)"}}>{pct.toFixed(0)}% pago</span>}
+              </div>
+              {b.paid>0&&(
+                <div style={{height:5,background:"var(--bg-secondary)",borderRadius:999,marginBottom:14,overflow:"hidden",border:"0.5px solid var(--brd-tertiary)"}}>
+                  <div style={{height:"100%",width:pct.toFixed(1)+"%",background:"#16a34a",borderRadius:999}}/>
+                </div>
+              )}
+              <button onClick={()=>setShowP(true)} style={{width:"100%",padding:"12px",fontSize:14,fontWeight:600,background:"var(--txt-primary)",color:"#fff",border:"none",borderRadius:"var(--rad-md)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+                <i className="ti ti-circle-plus" style={{fontSize:17}}/> Registrar recebimento
+              </button>
+            </div>
+          ):(
+            <div style={card}>
+              <p style={{fontSize:13,fontWeight:600,color:"var(--txt-primary)",marginBottom:12}}>Registrar recebimento parcial</p>
+              <div style={{display:"flex",gap:8,marginBottom:12}}>
+                {[[0.25,"25%"],[0.5,"50%"],[1,"Total"]].map(([frac,lbl])=>{
+                  const sug=r2(b.owed*frac);
+                  return(
+                    <button key={frac} onClick={()=>setAmt(String(sug))} style={{flex:1,fontSize:11,padding:"6px 4px",border:"0.5px solid var(--brd-secondary)",borderRadius:"var(--rad-md)",background:"transparent",cursor:"pointer",textAlign:"center"}}>
+                      <span style={{display:"block",fontWeight:600,color:"var(--txt-primary)"}}>{lbl}</span>
+                      <span style={{display:"block",fontSize:10,color:"var(--txt-secondary)"}}>{fmt(sug)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                <FG label="Valor recebido (R$)"><input type="number" placeholder="0,00" min="0" step="0.01" value={amt} onChange={e=>setAmt(e.target.value)}/></FG>
+                {amt&&parseFloat(amt)>0&&(
+                  <div style={{background:"var(--bg-secondary)",borderRadius:"var(--rad-md)",padding:"10px 12px"}}>
+                    <BR label="Recebendo" value={fmt(parseFloat(amt))}/>
+                    <BR label="Saldo restante" value={fmt(Math.max(0,b.owed-parseFloat(amt)))} bold/>
+                  </div>
+                )}
+                <FG label="Observação (opcional)"><input type="text" placeholder="Ex: Pix, parcela 1..." value={note} onChange={e=>setNote(e.target.value)}/></FG>
+                <div style={{display:"flex",gap:8}}>
+                  <button onClick={()=>{setShowP(false);setAmt("");setNote("");}} style={{flex:1,padding:"11px",fontSize:14,background:"none",border:"0.5px solid var(--brd-secondary)",borderRadius:"var(--rad-md)",cursor:"pointer",color:"var(--txt-secondary)"}}>Cancelar</button>
+                  <button onClick={submit} disabled={!amt} style={{flex:2,padding:"11px",fontSize:14,fontWeight:600,background:amt?"var(--txt-primary)":"#ccc",color:"#fff",border:"none",borderRadius:"var(--rad-md)",cursor:amt?"pointer":"not-allowed"}}>Confirmar recebimento</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {loan.payments.length>0&&(
+        <div style={{marginBottom:12}}>
+          <SH label="Histórico de pagamentos"/>
+          <div style={card}>
+            {loan.payments.map((p,i)=>(
+              <div key={p.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:i<loan.payments.length-1?"0.5px solid var(--brd-tertiary)":"none"}}>
+                <div>
+                  <p style={{fontSize:14,fontWeight:600,color:"var(--txt-primary)"}}>{fmt(p.amount)}</p>
+                  <p style={{fontSize:12,color:"var(--txt-secondary)",marginTop:2}}>{fmtD(p.date)}{p.note?"  ·  "+p.note:""}</p>
+                </div>
+                <i className="ti ti-check" style={{fontSize:18,color:"var(--txt-success)"}}/>
+              </div>
+            ))}
+            <div style={{borderTop:"0.5px solid var(--brd-tertiary)",paddingTop:8,marginTop:4}}><BR label="Total recebido" value={fmt(b.paid)} bold/></div>
+          </div>
+        </div>
+      )}
+
+      {!confDel?(
+        <button onClick={()=>setConfDel(true)} style={{width:"100%",padding:"11px",fontSize:14,color:"var(--txt-danger)",background:"none",border:"0.5px solid var(--brd-tertiary)",borderRadius:"var(--rad-lg)",cursor:"pointer"}}>
+          <i className="ti ti-trash" style={{fontSize:15,verticalAlign:"-2px",marginRight:6}}/>Excluir empréstimo
+        </button>
+      ):(
+        <div style={{...card,border:"0.5px solid var(--brd-danger)"}}>
+          <p style={{fontSize:14,fontWeight:600,color:"var(--txt-danger)",marginBottom:8}}>Confirmar exclusão?</p>
+          <p style={{fontSize:13,color:"var(--txt-secondary)",marginBottom:12}}>O empréstimo e todo o histórico serão removidos permanentemente.</p>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={()=>setConfDel(false)} style={{flex:1,padding:"10px",fontSize:14,background:"none",border:"0.5px solid var(--brd-secondary)",borderRadius:"var(--rad-md)",cursor:"pointer",color:"var(--txt-secondary)"}}>Cancelar</button>
+            <button onClick={onDel} style={{flex:1,padding:"10px",fontSize:14,fontWeight:600,background:"var(--bg-danger)",color:"var(--txt-danger)",border:"none",borderRadius:"var(--rad-md)",cursor:"pointer"}}>Excluir</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MC({label,value,danger,success}){
+  const c=danger?"var(--txt-danger)":success?"var(--txt-success)":"var(--txt-primary)";
+  return(<div style={{background:"var(--bg-secondary)",borderRadius:"var(--rad-md)",padding:"14px"}}><p style={{fontSize:12,color:"var(--txt-secondary)",marginBottom:6,fontWeight:500}}>{label}</p><p style={{fontSize:22,fontWeight:700,color:c}}>{value}</p></div>);
+}
+function AB({loan,type,onClick}){
+  const io=type==="danger",b=calcBal(loan),dl=io?null:dBetween(today(),loan.dueDate);
+  return(<button onClick={onClick} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"12px",marginBottom:8,textAlign:"left",background:io?"var(--bg-danger)":"var(--bg-warning)",border:"0.5px solid",borderColor:io?"var(--brd-danger)":"var(--brd-warning)",borderRadius:"var(--rad-lg)",cursor:"pointer"}}>
+    <i className={"ti "+(io?"ti-alert-circle":"ti-clock")} style={{fontSize:20,color:io?"var(--txt-danger)":"var(--txt-warning)",flexShrink:0}}/>
+    <div style={{flex:1,minWidth:0}}>
+      <p style={{fontSize:14,fontWeight:600,color:io?"var(--txt-danger)":"var(--txt-warning)"}}>{loan.debtorName}</p>
+      <p style={{fontSize:12,color:io?"var(--txt-danger)":"var(--txt-warning)",marginTop:2,opacity:0.85}}>{io?b.late+" dia"+(b.late!==1?"s":"")+" em atraso · "+fmt(b.owed):"Vence em "+dl+" dia"+(dl!==1?"s":"")+" · "+fmt(b.owed)}</p>
+    </div>
+    <i className="ti ti-chevron-right" style={{fontSize:16,color:io?"var(--txt-danger)":"var(--txt-warning)",opacity:0.6}}/>
+  </button>);
+}
+function LC({loan,onClick}){
+  const b=calcBal(loan),s=getStatus(loan);
+  return(<button onClick={onClick} style={{width:"100%",...card,marginBottom:8,cursor:"pointer",textAlign:"left",display:"block"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+      <div style={{minWidth:0,flex:1}}>
+        <p style={{fontSize:15,fontWeight:600,color:"var(--txt-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:8}}>{loan.debtorName}</p>
+        <p style={{fontSize:12,color:"var(--txt-secondary)",marginTop:2}}>{loan.monthlyRate}%/mês · vence {fmtD(loan.dueDate)}{loan.cpf?"  ·  "+loan.cpf:""}</p>
+      </div>
+      <SB status={s}/>
+    </div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+      <span style={{fontSize:12,color:"var(--txt-tertiary)"}}>Principal: {fmt(loan.principal)}{b.paid>0?"  ·  pago: "+fmt(b.paid):""}</span>
+      <span style={{fontSize:16,fontWeight:700,color:"var(--txt-primary)"}}>{fmt(b.owed)}</span>
+    </div>
+  </button>);
+}
+function SB({status}){const sc=ST[status]||ST.ativo;return(<span style={{fontSize:11,fontWeight:600,padding:"3px 9px",borderRadius:999,background:sc.bg,color:sc.tc,flexShrink:0,whiteSpace:"nowrap"}}>{sc.label}</span>);}
+function IC({icon,label,value,danger}){return(<div style={{...card,display:"flex",alignItems:"center",gap:10}}><i className={"ti "+icon} style={{fontSize:20,color:danger?"var(--txt-danger)":"var(--txt-secondary)"}}/><div><p style={{fontSize:11,color:"var(--txt-secondary)",fontWeight:600,letterSpacing:"0.04em"}}>{label.toUpperCase()}</p><p style={{fontSize:14,fontWeight:600,marginTop:2,color:danger?"var(--txt-danger)":"var(--txt-primary)"}}>{value}</p></div></div>);}
+function BR({label,value,bold,accent}){const cs={success:"var(--txt-success)",danger:"var(--txt-danger)",secondary:"var(--txt-secondary)"};return(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><span style={{fontSize:13,color:"var(--txt-secondary)",flex:1}}>{label}</span><span style={{fontSize:bold?15:13,fontWeight:bold?700:400,color:accent?cs[accent]:"var(--txt-primary)",whiteSpace:"nowrap"}}>{value}</span></div>);}
+function FG({label,children}){return(<div><label style={{display:"block",fontSize:13,color:"var(--txt-secondary)",marginBottom:6,fontWeight:500}}>{label}</label>{children}</div>);}
+function SH({label,noMargin}){return(<p style={{fontSize:11,fontWeight:600,color:"var(--txt-secondary)",margin:noMargin?0:"0 0 12px",letterSpacing:"0.06em",textTransform:"uppercase"}}>{label}</p>);}
+function Empty({icon,title,sub}){return(<div style={{textAlign:"center",padding:"3rem 1rem"}}><i className={"ti "+icon} style={{fontSize:40,display:"block",marginBottom:12,color:"var(--txt-tertiary)"}}/><p style={{fontSize:15,color:"var(--txt-secondary)",fontWeight:600}}>{title}</p>{sub&&<p style={{fontSize:13,color:"var(--txt-tertiary)",marginTop:6}}>{sub}</p>}</div>);}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
