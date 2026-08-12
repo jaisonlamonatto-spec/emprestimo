@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carteira · Painel de Gestão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-hi: #1c2229;
+    --border: #21262d;
+    --border-hi: #2d333b;
+    --text: #e6edf3;
+    --text-dim: #7d8590;
+    --text-mute: #4a5058;
+    --brass: #c9a961;
+    --brass-dim: #8a7442;
+    --pos: #3fb950;
+    --pos-dim: #1e5b30;
+    --neg: #e05d55;
+    --neg-dim: #5c2926;
+    --warn: #d29922;
+    --warn-bg: #2a1f0a;
+    --info: #58a6ff;
+    --info-bg: #0d2137;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  .container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 40px 32px 80px;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .brand-block .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .brand-block h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 42px;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .brand-block h1 em {
+    color: var(--brass);
+    font-style: italic;
+    font-weight: 400;
+  }
+  .brand-block .subtitle {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 8px;
+    max-width: 480px;
+  }
+  .meta {
+    text-align: right;
+    color: var(--text-dim);
+    font-size: 11px;
+    line-height: 1.6;
+    min-width: 240px;
+  }
+  .meta .highlight { color: var(--brass); }
+
+  /* API BAR */
+  .api-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .api-bar .icon {
+    color: var(--info);
+    font-size: 14px;
+  }
+  .api-bar label {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .api-bar input {
+    background: var(--panel-hi);
+    border: 1px solid var(--border-hi);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 2px;
+    outline: none;
+    width: 220px;
+  }
+  .api-bar input:focus { border-color: var(--brass); }
+  .api-bar button {
+    background: var(--brass);
+    color: var(--bg);
+    border: none;
+    padding: 7px 16px;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s;
+  }
+  .api-bar button:hover { background: #d4b371; }
+  .api-bar button:disabled { background: var(--border-hi); color: var(--text-mute); cursor: not-allowed; }
+  .api-bar .status {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .api-bar .status.ok { color: var(--pos); }
+  .api-bar .status.err { color: var(--neg); }
+  .api-bar .status.loading { color: var(--brass); }
+  .api-bar a { color: var(--info); text-decoration: none; font-size: 11px; }
+  .api-bar a:hover { text-decoration: underline; }
+
+  /* SUMMARY CARDS */
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px 22px;
+    border-radius: 2px;
+    position: relative;
+  }
+  .card .label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+  .card .value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .card .sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+  .card .accent-bar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--brass-dim);
+  }
+  .card.positive .accent-bar { background: var(--pos); }
+  .card.negative .accent-bar { background: var(--neg); }
+  .card.warn .accent-bar { background: var(--warn); }
+  .value.pos { color: var(--pos); }
+  .value.neg { color: var(--neg); }
+  .sub.pos { color: var(--pos); }
+  .sub.neg { color: var(--neg); }
+
+  /* FILTER BAR */
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .filters {
+    display: flex;
+    gap: 4px;
+    background: var(--panel);
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+  }
+  .filter-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    padding: 7px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { color: var(--text); }
+  .filter-btn.active {
+    background: var(--panel-hi);
+    color: var(--brass);
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--text-mute);
+    font-style: italic;
+  }
+  .hint kbd {
+    background: var(--panel-hi);
+    padding: 2px 6px;
+    border: 1px solid var(--border-hi);
+    border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  /* SECTION */
+  .section { margin-bottom: 40px; }
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+  .section-header h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  .section-tag {
+    font-size: 9px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--brass);
+    font-weight: 600;
+    display: inline-block;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--brass-dim);
+  }
+
+  /* TABLE */
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    min-width: 1050px;
+  }
+  thead th {
+    background: var(--panel-hi);
+    color: var(--text-dim);
+    text-align: left;
+    padding: 12px;
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border-hi);
+    position: sticky;
+    top: 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th.num { text-align: right; }
+  thead th .sort-ind {
+    color: var(--text-mute);
+    margin-left: 4px;
+    font-size: 9px;
+  }
+  thead th.sorted .sort-ind { color: var(--brass); }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(201, 169, 97, 0.03); }
+  tbody tr.blocked { background: rgba(210, 153, 34, 0.04); }
+  tbody tr.blocked:hover { background: rgba(210, 153, 34, 0.07); }
+  tbody tr.blocked td:not(.block-cell) { opacity: 0.62; }
+
+  tbody td {
+    padding: 11px 12px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tbody td.num {
+    font-family: 'JetBrains Mono', monospace;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .ticker {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .name {
+    color: var(--text-dim);
+    font-size: 11px;
+    display: block;
+    margin-top: 2px;
+  }
+  .pos { color: var(--pos); }
+  .neg { color: var(--neg); }
+  .mute { color: var(--text-mute); }
+
+  /* Block toggle */
+  .block-cell { width: 42px; padding-left: 16px !important; padding-right: 8px !important; }
+  .block-toggle {
+    width: 26px;
+    height: 26px;
+    border-radius: 2px;
+    border: 1px solid var(--border-hi);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-mute);
+    transition: all 0.15s;
+    padding: 0;
+  }
+  .block-toggle:hover { border-color: var(--warn); color: var(--warn); }
+  .block-toggle.active {
+    background: var(--warn-bg);
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .block-toggle svg { width: 14px; height: 14px; }
+
+  /* Editable cells */
+  .edit-cell {
+    position: relative;
+    cursor: text;
+  }
+  .edit-cell:hover { color: var(--brass); }
+  .edit-cell::after {
+    content: "✎";
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-mute);
+    font-size: 10px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .edit-cell:hover::after { opacity: 1; }
+
+  /* Origin indicators */
+  .price-origin {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+    opacity: 0.7;
+  }
+  .price-origin.manual { background: var(--brass); }
+  .price-origin.api { background: var(--info); }
+  .price-origin.sheet { background: var(--text-mute); }
+
+  .edit-input {
+    background: var(--panel-hi);
+    border: 1px solid var(--brass);
+    color: var(--brass);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 4px 8px;
+    width: 100px;
+    text-align: right;
+    border-radius: 2px;
+    outline: none;
+  }
+
+  /* Percentage bar */
+  .pct-bar {
+    display: inline-block;
+    width: 42px;
+    height: 3px;
+    background: var(--border-hi);
+    margin-right: 8px;
+    vertical-align: middle;
+    position: relative;
+    overflow: hidden;
+  }
+  .pct-bar-fill { height: 100%; background: var(--brass-dim); }
+
+  /* Subtotal row */
+  .subtotal {
+    background: var(--panel-hi);
+    border-top: 2px solid var(--border-hi);
+  }
+  .subtotal td {
+    padding: 14px 12px;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 12px;
+  }
+  .subtotal .subtotal-label {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--brass);
+  }
+
+  /* Reset link */
+  .reset-link {
+    color: var(--text-mute);
+    font-size: 10px;
+    text-decoration: none;
+    margin-left: 6px;
+    padding: 1px 4px;
+    border: 1px solid var(--border-hi);
+    border-radius: 2px;
+    display: inline-block;
+    cursor: pointer;
+  }
+  .reset-link:hover { color: var(--warn); border-color: var(--warn); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 16px;
+    font-size: 10px;
+    color: var(--text-dim);
+    padding: 0 4px;
+    margin-bottom: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* FOOTER NOTES */
+  .footer-notes {
+    margin-top: 48px;
+    padding: 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--brass-dim);
+    border-radius: 2px;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .footer-notes h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    color: var(--brass);
+    font-size: 15px;
+    margin-bottom: 12px;
+    letter-spacing: -0.005em;
+  }
+  .footer-notes p { margin-bottom: 8px; }
+  .footer-notes ul { list-style: none; padding: 0; }
+  .footer-notes li {
+    padding-left: 18px;
+    position: relative;
+    margin-bottom: 4px;
+  }
+  .footer-notes li::before {
+    content: "→";
+    position: absolute;
+    left: 0;
+    color: var(--brass);
+  }
+
+  @media (max-width: 900px) {
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .container { padding: 24px 16px; }
+    .brand-block h1 { font-size: 32px; }
+    .api-bar input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand-block">
+      <div class="eyebrow">Painel de gestão de carteira</div>
+      <h1>Carteira <em>Jaison</em></h1>
+      <div class="subtitle">Objetivo: independência financeira até os 55 anos com R$ 50 mil/mês corrigidos pela inflação. Filosofia: boas empresas que crescem, buy-and-hold, distinguir pânico de deterioração fundamental.</div>
+    </div>
+    <div class="meta">
+      <div>Dados iniciais da planilha</div>
+      <div class="highlight" id="update-date">—</div>
+      <div style="margin-top:8px">Preços via Brapi.dev · Bolsa B3</div>
+    </div>
+  </header>
+
+  <!-- API BAR -->
+  <div class="api-bar">
+    <span class="icon">◉</span>
+    <label>Token Brapi</label>
+    <input type="password" id="api-token" placeholder="Cole seu token (opcional)" />
+    <button id="refresh-btn">Atualizar cotações</button>
+    <a href="https://brapi.dev/dashboard" target="_blank" rel="noopener">obter token grátis ↗</a>
+    <span class="status" id="update-status">Aguardando primeira atualização…</span>
+  </div>
+
+  <!-- SUMMARY CARDS -->
+  <div class="summary">
+    <div class="card">
+      <div class="accent-bar"></div>
+      <div class="label">Total investido</div>
+      <div class="value mono" id="sum-invested">—</div>
+      <div class="sub" id="sum-count">— posições</div>
+    </div>
+    <div class="card" id="card-current">
+      <div class="accent-bar"></div>
+      <div class="label">Valor atual</div>
+      <div class="value mono" id="sum-current">—</div>
+      <div class="sub" id="sum-result">—</div>
+    </div>
+    <div class="card">
+      <div class="accent-bar"></div>
+      <div class="label">Nacional / Internacional</div>
+      <div class="value mono" style="font-size:18px" id="sum-split">—</div>
+      <div class="sub" id="sum-split-detail">—</div>
+    </div>
+    <div class="card warn">
+      <div class="accent-bar"></div>
+      <div class="label">Bloqueados</div>
+      <div class="value mono" id="sum-blocked">—</div>
+      <div class="sub" id="sum-blocked-value">—</div>
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">Todos</button>
+      <button class="filter-btn" data-filter="unblocked">Ativos p/ aporte</button>
+      <button class="filter-btn" data-filter="blocked">Bloqueados</button>
+      <button class="filter-btn" data-filter="loss">Só prejuízo</button>
+      <button class="filter-btn" data-filter="gain">Só lucro</button>
+    </div>
+    <div class="hint">Clique no <kbd>🔒</kbd> para bloquear · Clique na quantidade ou preço para editar · Duplo-clique no cabeçalho para ordenar</div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><span class="price-origin api"></span>Preço API</div>
+    <div class="legend-item"><span class="price-origin manual"></span>Editado manualmente</div>
+    <div class="legend-item"><span class="price-origin sheet"></span>Planilha original</div>
+  </div>
+
+  <!-- NACIONAL -->
+  <div class="section" id="section-nacional">
+    <div class="section-header">
+      <div>
+        <span class="section-tag">B3 · Ações Brasileiras</span>
+        <h2 style="margin-top:8px">Nacional</h2>
+      </div>
+      <div style="text-align:right;color:var(--text-dim);font-size:11px">
+        <div id="nac-perf">—</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="table-nacional">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- INTERNACIONAL -->
+  <div class="section" id="section-internacional">
+    <div class="section-header">
+      <div>
+        <span class="section-tag">BDRs · Exposição Internacional</span>
+        <h2 style="margin-top:8px">Internacional</h2>
+      </div>
+      <div style="text-align:right;color:var(--text-dim);font-size:11px">
+        <div id="int-perf">—</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="table-internacional">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-notes">
+    <h3>Notas de operação</h3>
+    <p><strong>Cotações automáticas:</strong> os preços são buscados na API pública da Brapi.dev (única fonte com CORS liberado para B3). Sem token, funciona limitado. <a href="https://brapi.dev/dashboard" target="_blank" style="color:var(--info)">Crie uma conta gratuita</a> e cole o token acima — a cota gratuita dá 100.000 requisições/mês, mais que suficiente. O token fica salvo no navegador.</p>
+    <p><strong>Prioridade dos preços:</strong> se você editou o preço manualmente (bolinha dourada), ele prevalece sobre o preço da API. Use o botão ↺ ao lado do preço para reverter e voltar a usar a fonte automática.</p>
+    <p><strong>Quantidade editável:</strong> clique sobre a quantidade para atualizar após compras ou vendas. O Total atual recalcula automaticamente (Qtd × Preço atual). Total investido também recalcula (Qtd × Preço médio) — se você comprou mais, atualize o preço médio também.</p>
+    <p><strong>Persistência:</strong> bloqueios, preços editados e quantidades editadas ficam salvos no navegador entre sessões.</p>
+    <p style="margin-top:16px"><strong>Motivos dos bloqueios sugeridos:</strong></p>
+    <ul id="reasons-list"></ul>
+  </div>
+</div>
+
+<script>
+// ============================
+// DATA
+// ============================
+const POSITIONS = [
+  {t:'TSMC34', n:'Taiwan Semi', c:'int', q:169,  a:105.82, p:277.59},
+  {t:'ASML34', n:'ASML Holding', c:'int', q:290,  a:73.57,  p:171.45},
+  {t:'A1NE34', n:'AppLovin', c:'int', q:169,  a:105.07, p:263.91},
+  {t:'A1PH34', n:'Alphabet (A)', c:'int', q:95,   a:165.15, p:432.58},
+  {t:'GOGL34', n:'Alphabet (C)', c:'int', q:272,  a:71.45,  p:148.00},
+  {t:'U1RI34', n:'United Rentals', c:'int', q:203,  a:117.02, p:209.90},
+  {t:'MILS3',  n:'Mills',       c:'nac', q:2300, a:10.26,  p:15.55},
+  {t:'A1ME34', n:'Amgen',       c:'int', q:660,  a:36.13,  p:53.99},
+  {t:'SCHW34', n:'Charles Schwab', c:'int', q:490,  a:45.11,  p:69.08},
+  {t:'PRIO3',  n:'Prio',        c:'nac', q:700,  a:43.15,  p:59.25},
+  {t:'ITUB3',  n:'Itaú Unibanco', c:'nac', q:824,  a:30.24,  p:41.69},
+  {t:'FIQE3',  n:'Unifique',    c:'nac', q:6283, a:3.79,   p:5.10},
+  {t:'MSFT34', n:'Microsoft',   c:'int', q:348,  a:84.13,  p:107.03},
+  {t:'AMZO34', n:'Amazon',      c:'int', q:543,  a:56.31,  p:70.29},
+  {t:'FASL34', n:'Fastenal',    c:'int', q:149,  a:223.28, p:273.51},
+  {t:'FLRY3',  n:'Fleury',      c:'nac', q:1900, a:14.70,  p:18.10},
+  {t:'WEGE3',  n:'WEG',         c:'nac', q:700,  a:38.94,  p:47.87},
+  {t:'VISA34', n:'Visa',        c:'int', q:350,  a:76.48,  p:93.46},
+  {t:'NVDC34', n:'Nvidia',      c:'int', q:1556, a:20.11,  p:23.84},
+  {t:'B3SA3',  n:'B3',          c:'nac', q:2200, a:12.01,  p:14.35},
+  {t:'U1LT34', n:'Ulta Beauty', c:'int', q:186,  a:113.15, p:139.17},
+  {t:'PNVL3',  n:'Panvel',      c:'nac', q:2600, a:10.00,  p:11.42},
+  {t:'LAVV3',  n:'Lavvi',       c:'nac', q:2500, a:8.09,   p:9.23},
+  {t:'EQTL3',  n:'Equatorial',  c:'nac', q:750,  a:32.13,  p:35.54},
+  {t:'TFCO4',  n:'Track & Field', c:'nac', q:1900, a:12.53,  p:13.67},
+  {t:'N1VO34', n:'Novo Nordisk', c:'int', q:943,  a:27.89,  p:29.65},
+  {t:'DIRR3',  n:'Direcional',  c:'nac', q:2300, a:9.75,   p:10.46},
+  {t:'MULT3',  n:'Multiplan',   c:'nac', q:1200, a:25.80,  p:26.97},
+  {t:'BKNG34', n:'Booking',     c:'int', q:5125, a:5.98,   p:6.23},
+  {t:'TTEN3',  n:'3tentos',     c:'nac', q:1900, a:10.13,  p:10.80},
+  {t:'HOME34', n:'Home Depot',  c:'int', q:475,  a:62.61,  p:64.66},
+  {t:'MUTC34', n:'MUTC34',      c:'int', q:13,   a:871.21, p:787.34},
+  {t:'TOTS3',  n:'Totvs',       c:'nac', q:1100, a:32.16,  p:30.36},
+  {t:'D1HI34', n:'DR Horton',   c:'int', q:38,   a:757.74, p:704.56},
+  {t:'CSUD3',  n:'CSU Digital', c:'nac', q:1900, a:14.98,  p:13.48},
+  {t:'SMFT3',  n:'Smart Fit',   c:'nac', q:1700, a:19.33,  p:17.56},
+  {t:'I1SR34', n:'Intuitive Surgical', c:'int', q:233,  a:117.09, p:103.27},
+  {t:'P1AY34', n:'Paychex',     c:'int', q:123,  a:312.67, p:280.37},
+  {t:'VIVA3',  n:'Vivara',      c:'nac', q:1300, a:24.48,  p:21.12},
+  {t:'RADL3',  n:'Raia Drogasil', c:'nac', q:1700, a:21.09,  p:18.05},
+  {t:'LREN3',  n:'Lojas Renner', c:'nac', q:2000, a:14.67,  p:11.97},
+  {t:'SSFO34', n:'Salesforce',  c:'int', q:597,  a:55.02,  p:45.68},
+  {t:'HYPE3',  n:'Hypera',      c:'nac', q:1400, a:27.05,  p:21.30},
+  {t:'KEPL3',  n:'Kepler Weber', c:'nac', q:3800, a:8.60,   p:5.90},
+  {t:'AGRO3',  n:'BrasilAgro',  c:'nac', q:1500, a:26.09,  p:18.16},
+  {t:'INBR32', n:'Inter & Co.', c:'nac', q:1010, a:38.83,  p:26.50},
+  {t:'ACNB34', n:'Accenture',   c:'int', q:37,   a:1284.85,p:919.10},
+  {t:'C1PR34', n:'Copart',      c:'int', q:356,  a:114.77, p:75.22},
+  {t:'ADBE34', n:'Adobe',       c:'int', q:1100, a:40.19,  p:26.90},
+  {t:'GMAT3',  n:'Grupo Mateus', c:'nac', q:6800, a:5.90,   p:3.62},
+  {t:'L1UL34', n:'Lululemon',   c:'int', q:163,  a:287.68, p:159.40},
+  {t:'Z1TS34', n:'Zoetis',      c:'int', q:1089, a:43.71,  p:24.26},
+  {t:'SOJA3',  n:'Boa Safra',   c:'nac', q:3600, a:10.90,  p:5.01},
+  {t:'VRTX34', n:'Vertex Pharma', c:'int', q:52,   a:565.72, p:85.20},
+  {t:'AZZA3',  n:'Azzas 2154',  c:'nac', q:1400, a:38.58,  p:16.17},
+];
+
+const DEFAULT_BLOCKS = {
+  'ADBE34': true, 'L1UL34': true, 'Z1TS34': true,
+  'GOGL34': true, 'SSFO34': true, 'AZZA3': true,
+};
+
+const REASONS = {
+  'ADBE34': 'Adobe — opex crescendo mais que receita, lucro operacional +6% vs receita +13%, transição CFO/CEO',
+  'L1UL34': 'Lululemon — Americas -5% comps, margem operacional -730 bps, tarifas US$ 230M, nova CEO só em set/26',
+  'Z1TS34': 'Zoetis — companion animal EUA -11%, dermatologia -16%, class action, competição estrutural',
+  'GOGL34': 'Alphabet C — duplicidade com A1PH34. Consolidar em uma única classe.',
+  'SSFO34': 'Salesforce — crescimento orgânico ex-Informatica ~9%, Agentforce Apps só +9%, dívida saltou US$ 14→39 bi',
+  'AZZA3':  'Azzas 2154 — -58% de perda; fusão Arezzo+Soma com integração problemática',
+};
+
+// ============================
+// STATE
+// ============================
+let state = {
+  blocks: { ...DEFAULT_BLOCKS },
+  priceOverrides: {},   // manual price edits (highest priority)
+  qtyOverrides: {},     // manual qty edits
+  apiPrices: {},        // last fetched API prices (secondary priority)
+  apiLastUpdate: null,
+  apiToken: '',
+  filter: 'all',
+  sortKey: 'total_current',
+  sortDir: 'desc',
+};
+
+// ============================
+// STORAGE
+// ============================
+async function loadState() {
+  const keys = [
+    ['carteira_blocks', 'blocks'],
+    ['carteira_overrides', 'priceOverrides'],  // legacy key kept for compat
+    ['carteira_qty_overrides', 'qtyOverrides'],
+    ['carteira_api_prices', 'apiPrices'],
+    ['carteira_api_token', 'apiToken'],
+    ['carteira_api_last_update', 'apiLastUpdate'],
+  ];
+  for (const [k, prop] of keys) {
+    try {
+      const r = await window.storage.get(k);
+      if (r && r.value !== undefined) {
+        if (prop === 'apiToken' || prop === 'apiLastUpdate') {
+          state[prop] = typeof r.value === 'string' && r.value.startsWith('"') ? JSON.parse(r.value) : r.value;
+        } else {
+          state[prop] = typeof r.value === 'string' ? JSON.parse(r.value) : r.value;
+        }
+      }
+    } catch(e) { /* first run for this key */ }
+  }
+}
+
+async function save(key, value) {
+  try {
+    await window.storage.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+  } catch(e) { console.error('storage error', e); }
+}
+
+// ============================
+// COMPUTATIONS
+// ============================
+function fmt(n, digits=2) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function fmtBRL(n) { return 'R$ ' + fmt(n); }
+function fmtPct(n) { return (n >= 0 ? '+' : '') + fmt(n) + '%'; }
+
+function priceOrigin(ticker, defaultPrice) {
+  if (state.priceOverrides[ticker] !== undefined) return { price: state.priceOverrides[ticker], origin: 'manual' };
+  if (state.apiPrices[ticker] !== undefined) return { price: state.apiPrices[ticker], origin: 'api' };
+  return { price: defaultPrice, origin: 'sheet' };
+}
+
+function currentQty(pos) {
+  return state.qtyOverrides[pos.t] !== undefined ? state.qtyOverrides[pos.t] : pos.q;
+}
+
+function enrichPositions() {
+  const enriched = POSITIONS.map(p => {
+    const q = currentQty(p);
+    const { price, origin } = priceOrigin(p.t, p.p);
+    const invested = q * p.a;
+    const total = q * price;
+    return {
+      ...p,
+      q,
+      price,
+      priceOrigin: origin,
+      qtyEdited: state.qtyOverrides[p.t] !== undefined,
+      invested,
+      total_current: total,
+      result: total - invested,
+      result_pct: invested > 0 ? (total - invested) / invested * 100 : 0,
+      blocked: !!state.blocks[p.t],
+    };
+  });
+  const grandTotal = enriched.reduce((s, p) => s + p.total_current, 0);
+  enriched.forEach(p => { p.pct_portfolio = grandTotal > 0 ? p.total_current / grandTotal * 100 : 0; });
+  return enriched;
+}
+
+function sortPositions(arr) {
+  const dir = state.sortDir === 'asc' ? 1 : -1;
+  const k = state.sortKey;
+  return [...arr].sort((a, b) => {
+    const va = a[k]; const vb = b[k];
+    if (typeof va === 'string') return va.localeCompare(vb) * dir;
+    return (va - vb) * dir;
+  });
+}
+
+function filterPositions(arr) {
+  switch (state.filter) {
+    case 'blocked':   return arr.filter(p => p.blocked);
+    case 'unblocked': return arr.filter(p => !p.blocked);
+    case 'loss':      return arr.filter(p => p.result < 0);
+    case 'gain':      return arr.filter(p => p.result >= 0);
+    default:          return arr;
+  }
+}
+
+// ============================
+// API FETCH (Brapi.dev)
+// ============================
+async function fetchPrices() {
+  const statusEl = document.getElementById('update-status');
+  const btnEl = document.getElementById('refresh-btn');
+  btnEl.disabled = true;
+  statusEl.className = 'status loading';
+  statusEl.textContent = 'Buscando cotações…';
+
+  const tickers = POSITIONS.map(p => p.t).join(',');
+  const tokenParam = state.apiToken ? `?token=${encodeURIComponent(state.apiToken)}` : '';
+  const url = `https://brapi.dev/api/quote/${tickers}${tokenParam}`;
+
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      throw new Error(errData.message || `HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    if (!data.results || !Array.isArray(data.results)) throw new Error('Resposta inválida');
+
+    const priceMap = {};
+    let successCount = 0;
+    data.results.forEach(r => {
+      if (r.regularMarketPrice && r.regularMarketPrice > 0) {
+        priceMap[r.symbol] = r.regularMarketPrice;
+        successCount++;
+      }
+    });
+
+    if (successCount === 0) throw new Error('Nenhuma cotação retornada');
+
+    state.apiPrices = priceMap;
+    state.apiLastUpdate = new Date().toISOString();
+    await save('carteira_api_prices', priceMap);
+    await save('carteira_api_last_update', state.apiLastUpdate);
+
+    const total = POSITIONS.length;
+    const missing = total - successCount;
+    statusEl.className = 'status ok';
+    statusEl.textContent = `✓ ${successCount}/${total} cotações atualizadas · ${new Date().toLocaleTimeString('pt-BR')}`;
+    if (missing > 0) {
+      const missingTickers = POSITIONS.filter(p => !priceMap[p.t]).map(p => p.t).join(', ');
+      statusEl.textContent += ` · Sem cotação: ${missingTickers}`;
+    }
+    render();
+  } catch (err) {
+    statusEl.className = 'status err';
+    statusEl.textContent = `✗ Erro: ${err.message}. Verifique o token ou tente novamente.`;
+  } finally {
+    btnEl.disabled = false;
+  }
+}
+
+// ============================
+// RENDER
+// ============================
+const HEADERS = [
+  { key: 'blocked', label: '', class: 'block-cell', sortable: false },
+  { key: 't',       label: 'Ativo',   sortable: true },
+  { key: 'q',       label: 'Qtd',     class: 'num', sortable: true, editable: 'qty' },
+  { key: 'a',       label: 'Preço médio', class: 'num', sortable: true },
+  { key: 'price',   label: 'Preço atual', class: 'num', sortable: true, editable: 'price' },
+  { key: 'invested',label: 'Total investido', class: 'num', sortable: true },
+  { key: 'total_current', label: 'Total atual', class: 'num', sortable: true },
+  { key: 'result_pct',    label: 'Resultado', class: 'num', sortable: true },
+  { key: 'pct_portfolio', label: '% carteira', class: 'num', sortable: true },
+];
+
+function renderHeaders(tbl) {
+  const thead = tbl.querySelector('thead');
+  thead.innerHTML = '<tr>' + HEADERS.map(h => {
+    const cls = (h.class || '') + (state.sortKey === h.key ? ' sorted' : '');
+    const arrow = state.sortKey === h.key ? (state.sortDir === 'asc' ? '▲' : '▼') : '↕';
+    return `<th class="${cls}" data-key="${h.key}">${h.label}${h.sortable ? `<span class="sort-ind">${arrow}</span>` : ''}</th>`;
+  }).join('') + '</tr>';
+
+  thead.querySelectorAll('th').forEach(th => {
+    const key = th.dataset.key;
+    const meta = HEADERS.find(x => x.key === key);
+    if (meta && meta.sortable) {
+      th.addEventListener('click', () => {
+        if (state.sortKey === key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        else { state.sortKey = key; state.sortDir = 'desc'; }
+        render();
+      });
+    }
+  });
+}
+
+function pctBar(pct) {
+  const maxSeen = 4;
+  const width = Math.min(100, (pct / maxSeen) * 100);
+  return `<span class="pct-bar"><span class="pct-bar-fill" style="width:${width}%"></span></span>`;
+}
+
+function renderRow(p) {
+  const resCls = p.result >= 0 ? 'pos' : 'neg';
+  const blockCls = p.blocked ? ' blocked' : '';
+
+  const priceResetBtn = state.priceOverrides[p.t] !== undefined
+    ? `<a class="reset-link" data-reset-price="${p.t}" title="Reverter para preço da API/planilha">↺</a>` : '';
+  const qtyResetBtn = state.qtyOverrides[p.t] !== undefined
+    ? `<a class="reset-link" data-reset-qty="${p.t}" title="Reverter para quantidade da planilha">↺</a>` : '';
+
+  const lockSvg = p.blocked
+    ? '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.5 6.5V4a3.5 3.5 0 10-7 0v2.5H3a1 1 0 00-1 1V14a1 1 0 001 1h10a1 1 0 001-1V7.5a1 1 0 00-1-1h-1.5zM6 4a2 2 0 114 0v2.5H6V4z"/></svg>'
+    : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.5 6.5V4a3.5 3.5 0 10-7 0"/><rect x="2.5" y="6.5" width="11" height="8" rx="0.5"/></svg>';
+
+  const originDot = `<span class="price-origin ${p.priceOrigin}" title="${
+    p.priceOrigin === 'manual' ? 'Preço editado manualmente' :
+    p.priceOrigin === 'api' ? 'Preço da API Brapi.dev' : 'Preço original da planilha'
+  }"></span>`;
+
+  return `<tr class="${blockCls}" data-ticker="${p.t}">
+    <td class="block-cell">
+      <button class="block-toggle ${p.blocked ? 'active' : ''}" data-block="${p.t}" title="${p.blocked ? 'Desbloquear aporte' : 'Bloquear aporte'}">${lockSvg}</button>
+    </td>
+    <td>
+      <span class="ticker">${p.t}</span>
+      <span class="name">${p.n}</span>
+    </td>
+    <td class="num edit-cell ${p.qtyEdited ? 'pos' : ''}" data-edit-qty="${p.t}">${p.q.toLocaleString('pt-BR')}${qtyResetBtn}</td>
+    <td class="num mute">${fmt(p.a)}</td>
+    <td class="num edit-cell" data-edit-price="${p.t}">${originDot}${fmt(p.price)}${priceResetBtn}</td>
+    <td class="num mute">${fmtBRL(p.invested)}</td>
+    <td class="num">${fmtBRL(p.total_current)}</td>
+    <td class="num ${resCls}">${fmtPct(p.result_pct)}</td>
+    <td class="num">${pctBar(p.pct_portfolio)}<span class="mono">${fmt(p.pct_portfolio)}%</span></td>
+  </tr>`;
+}
+
+function renderSubtotal(arr, category) {
+  const totalInv = arr.reduce((s, p) => s + p.invested, 0);
+  const totalCur = arr.reduce((s, p) => s + p.total_current, 0);
+  const totalRes = totalCur - totalInv;
+  const totalResPct = totalInv > 0 ? (totalRes / totalInv * 100) : 0;
+  const grand = enrichPositions().reduce((s, p) => s + p.total_current, 0);
+  const pctOfPortfolio = grand > 0 ? totalCur / grand * 100 : 0;
+  const resCls = totalRes >= 0 ? 'pos' : 'neg';
+
+  return `<tr class="subtotal">
+    <td></td>
+    <td class="subtotal-label">Subtotal · ${category === 'nac' ? 'Nacional' : 'Internacional'}</td>
+    <td class="num mute">${arr.length}</td>
+    <td class="num mute">—</td>
+    <td class="num mute">—</td>
+    <td class="num">${fmtBRL(totalInv)}</td>
+    <td class="num">${fmtBRL(totalCur)}</td>
+    <td class="num ${resCls}">${fmtPct(totalResPct)}</td>
+    <td class="num">${fmt(pctOfPortfolio)}%</td>
+  </tr>`;
+}
+
+function renderSection(sectionId, tableId, category, perfId) {
+  const tbl = document.getElementById(tableId);
+  renderHeaders(tbl);
+
+  const all = enrichPositions();
+  const inCategory = all.filter(p => p.c === category);
+  const filtered = filterPositions(inCategory);
+  const sorted = sortPositions(filtered);
+
+  const rowsHtml = sorted.map(renderRow).join('');
+  const subtotalHtml = renderSubtotal(inCategory, category);
+  tbl.querySelector('tbody').innerHTML = rowsHtml + subtotalHtml;
+
+  const totalInv = inCategory.reduce((s, p) => s + p.invested, 0);
+  const totalCur = inCategory.reduce((s, p) => s + p.total_current, 0);
+  const pct = totalInv > 0 ? (totalCur - totalInv) / totalInv * 100 : 0;
+  const cls = pct >= 0 ? 'pos' : 'neg';
+  document.getElementById(perfId).innerHTML = `<span class="mono ${cls}">${fmtPct(pct)}</span> · <span class="mono">${fmtBRL(totalCur)}</span> · ${inCategory.length} posições`;
+
+  // Block toggles
+  tbl.querySelectorAll('[data-block]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const t = btn.dataset.block;
+      state.blocks[t] = !state.blocks[t];
+      if (!state.blocks[t]) delete state.blocks[t];
+      await save('carteira_blocks', state.blocks);
+      render();
+    });
+  });
+
+  // Price edit
+  tbl.querySelectorAll('[data-edit-price]').forEach(cell => {
+    cell.addEventListener('click', (e) => {
+      if (e.target.dataset.resetPrice) return;
+      startEdit(cell, 'price', cell.dataset.editPrice);
+    });
+  });
+
+  // Qty edit
+  tbl.querySelectorAll('[data-edit-qty]').forEach(cell => {
+    cell.addEventListener('click', (e) => {
+      if (e.target.dataset.resetQty) return;
+      startEdit(cell, 'qty', cell.dataset.editQty);
+    });
+  });
+
+  // Reset price override
+  tbl.querySelectorAll('[data-reset-price]').forEach(a => {
+    a.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      delete state.priceOverrides[a.dataset.resetPrice];
+      await save('carteira_overrides', state.priceOverrides);
+      render();
+    });
+  });
+
+  // Reset qty override
+  tbl.querySelectorAll('[data-reset-qty]').forEach(a => {
+    a.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      delete state.qtyOverrides[a.dataset.resetQty];
+      await save('carteira_qty_overrides', state.qtyOverrides);
+      render();
+    });
+  });
+}
+
+function startEdit(cell, type, ticker) {
+  const pos = POSITIONS.find(p => p.t === ticker);
+  const currentVal = type === 'price' ? priceOrigin(ticker, pos.p).price : currentQty(pos);
+
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.step = type === 'price' ? '0.01' : '1';
+  input.min = '0';
+  input.value = currentVal;
+  input.className = 'edit-input';
+  cell.textContent = '';
+  cell.appendChild(input);
+  input.focus();
+  input.select();
+
+  const commit = async () => {
+    const v = parseFloat(input.value);
+    if (!isNaN(v) && v >= 0) {
+      if (type === 'price') {
+        if (v > 0) {
+          state.priceOverrides[ticker] = v;
+          await save('carteira_overrides', state.priceOverrides);
+        }
+      } else {
+        state.qtyOverrides[ticker] = Math.floor(v);
+        await save('carteira_qty_overrides', state.qtyOverrides);
+      }
+    }
+    render();
+  };
+  const cancel = () => render();
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') cancel();
+  });
+  input.addEventListener('blur', commit);
+}
+
+function renderSummary() {
+  const all = enrichPositions();
+  const totalInv = all.reduce((s, p) => s + p.invested, 0);
+  const totalCur = all.reduce((s, p) => s + p.total_current, 0);
+  const totalRes = totalCur - totalInv;
+  const totalResPct = totalInv > 0 ? totalRes / totalInv * 100 : 0;
+
+  document.getElementById('sum-invested').textContent = fmtBRL(totalInv);
+  document.getElementById('sum-count').textContent = `${all.length} posições`;
+  document.getElementById('sum-current').textContent = fmtBRL(totalCur);
+
+  const resEl = document.getElementById('sum-result');
+  resEl.className = 'sub ' + (totalRes >= 0 ? 'pos' : 'neg');
+  resEl.textContent = `${fmtPct(totalResPct)} · ${totalRes >= 0 ? '+' : ''}${fmtBRL(totalRes)}`;
+
+  document.getElementById('card-current').classList.remove('positive', 'negative');
+  document.getElementById('card-current').classList.add(totalRes >= 0 ? 'positive' : 'negative');
+
+  const nac = all.filter(p => p.c === 'nac');
+  const int_ = all.filter(p => p.c === 'int');
+  const nacTotal = nac.reduce((s, p) => s + p.total_current, 0);
+  const intTotal = int_.reduce((s, p) => s + p.total_current, 0);
+  document.getElementById('sum-split').textContent = totalCur > 0
+    ? `${(nacTotal/totalCur*100).toFixed(1)}% / ${(intTotal/totalCur*100).toFixed(1)}%`
+    : '—';
+  document.getElementById('sum-split-detail').textContent = `${nac.length} nacionais · ${int_.length} internacionais`;
+
+  const blockedArr = all.filter(p => p.blocked);
+  const blockedTotal = blockedArr.reduce((s, p) => s + p.total_current, 0);
+  document.getElementById('sum-blocked').textContent = blockedArr.length;
+  document.getElementById('sum-blocked-value').textContent = totalCur > 0
+    ? `${fmtBRL(blockedTotal)} · ${(blockedTotal/totalCur*100).toFixed(1)}% da carteira`
+    : '—';
+}
+
+function render() {
+  renderSummary();
+  renderSection('section-nacional', 'table-nacional', 'nac', 'nac-perf');
+  renderSection('section-internacional', 'table-internacional', 'int', 'int-perf');
+}
+
+// ============================
+// UI HANDLERS
+// ============================
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.filter = btn.dataset.filter;
+    render();
+  });
+});
+
+document.getElementById('refresh-btn').addEventListener('click', fetchPrices);
+
+document.getElementById('api-token').addEventListener('input', async (e) => {
+  state.apiToken = e.target.value.trim();
+  await save('carteira_api_token', state.apiToken);
+});
+
+// Reasons list
+document.getElementById('reasons-list').innerHTML = Object.entries(REASONS).map(([t, r]) =>
+  `<li><strong style="color:var(--text)">${t}</strong> — ${r}</li>`).join('');
+
+document.getElementById('update-date').textContent = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+// ============================
+// BOOT
+// ============================
+(async () => {
+  await loadState();
+  document.getElementById('api-token').value = state.apiToken || '';
+  if (state.apiLastUpdate) {
+    const d = new Date(state.apiLastUpdate);
+    document.getElementById('update-status').textContent = `Última atualização: ${d.toLocaleString('pt-BR')}`;
+  }
+  render();
+})();
+</script>
+</body>
+</html>
